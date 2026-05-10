@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Student Attendance</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      min-height: 100vh;
+      background: #e8eaf6;
+      font-family: Arial, sans-serif;
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+      padding: 24px 16px 40px;
+    }
+
+    .card {
+      width: 100%;
+      max-width: 440px;
+      background: #fff;
+      border-radius: 18px;
+      box-shadow: 0 6px 24px rgba(0,0,0,0.13);
+      padding: 28px 24px 24px;
+    }
+
+    /* ── header ── */
+    .app-header {
+      text-align: center;
+      margin-bottom: 22px;
+    }
+    .app-header .logo {
+      font-size: 40px;
+      display: block;
+      margin-bottom: 6px;
+    }
+    .app-header h1 {
+      font-size: 20px;
+      color: #1a73e8;
+      font-weight: 700;
+    }
+
+    /* ── form controls ── */
+    label {
+      display: block;
+      font-size: 12px;
+      font-weight: 700;
+      color: #555;
+      text-transform: uppercase;
+      letter-spacing: .05em;
+      margin: 14px 0 4px;
+    }
+
+    input[type="text"],
+    input[type="password"],
+    textarea {
+      width: 100%;
+      padding: 11px 13px;
+      border: 1.5px solid #d0d5dd;
+      border-radius: 9px;
+      font-size: 15px;
+      color: #111;
+      background: #fafafa;
+      outline: none;
+      transition: border-color .15s;
+    }
+    input:focus, textarea:focus { border-color: #1a73e8; background: #fff; }
+
+    /* ── buttons ── */
+    .btn {
+      display: block;
+      width: 100%;
+      padding: 13px;
+      margin-top: 14px;
+      border: none;
+      border-radius: 9px;
+      font-size: 16px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background .18s, opacity .18s;
+    }
+    .btn-primary { background: #1a73e8; color: #fff; }
+    .btn-primary:hover  { background: #1558b0; }
+    .btn-primary:active { background: #0d47a1; }
+    .btn-secondary { background: #f1f3f4; color: #333; font-size: 14px; padding: 10px; margin-top: 8px; }
+    .btn-secondary:hover { background: #e2e6ea; }
+    .btn:disabled { opacity: .55; cursor: not-allowed; }
+
+    /* ── student info bar ── */
+    .student-bar {
+      background: #e8f0fe;
+      border-radius: 10px;
+      padding: 10px 14px;
+      margin-bottom: 16px;
+    }
+    .student-bar .name  { font-size: 16px; font-weight: 700; color: #1a73e8; }
+    .student-bar .meta  { font-size: 13px; color: #555; margin-top: 2px; }
+
+    /* ── camera ── */
+    .cam-box {
+      width: 100%;
+      aspect-ratio: 4/3;
+      background: #111;
+      border-radius: 12px;
+      overflow: hidden;
+      position: relative;
+      margin-top: 6px;
+    }
+    video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      transform: scaleX(-1); /* mirror preview only */
+    }
+    .cam-overlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+      gap: 8px;
+      background: rgba(0,0,0,.55);
+      color: #fff;
+      font-size: 14px;
+      text-align: center;
+      padding: 16px;
+      pointer-events: none;
+      transition: opacity .3s;
+    }
+    .cam-overlay.hidden { opacity: 0; }
+    .cam-overlay .big-icon { font-size: 36px; }
+
+    /* ── status pills ── */
+    .status-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 8px;
+    }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 12px;
+      padding: 4px 10px;
+      border-radius: 20px;
+      font-weight: 600;
+    }
+    .pill-ok   { background: #e6f4ea; color: #1e7e34; }
+    .pill-err  { background: #fce8e6; color: #c5221f; }
+    .pill-info { background: #e8f0fe; color: #1a73e8; }
+    .pill-warn { background: #fef7e0; color: #b06000; }
+
+    /* ── toast ── */
+    #toast {
+      position: fixed;
+      bottom: 28px;
+      left: 50%;
+      transform: translateX(-50%) translateY(80px);
+      background: #323232;
+      color: #fff;
+      padding: 12px 22px;
+      border-radius: 24px;
+      font-size: 14px;
+      font-weight: 600;
+      white-space: nowrap;
+      z-index: 9999;
+      transition: transform .35s cubic-bezier(.34,1.56,.64,1);
+      pointer-events: none;
+      max-width: 90vw;
+      text-align: center;
+    }
+    #toast.show { transform: translateX(-50%) translateY(0); }
+    #toast.success { background: #1e7e34; }
+    #toast.error   { background: #c5221f; }
+
+    /* ── divider ── */
+    .divider { border: none; border-top: 1px solid #eee; margin: 18px 0 4px; }
+
+    #dashboard { display: none; }
+  </style>
+</head>
+<body>
+
+<div class="card">
+
+  <!-- ===== LOGIN ===== -->
+  <div id="loginDiv">
+    <div class="app-header">
+      <span class="logo">🎓</span>
+      <h1>Student Attendance</h1>
+    </div>
+
+    <label for="rollNo">Roll Number</label>
+    <input type="text" id="rollNo" placeholder="e.g. 2024001" autocomplete="off">
+
+    <label for="password">Password</label>
+    <input type="password" id="password" placeholder="Enter your password">
+
+    <button class="btn btn-primary" onclick="login()">Login</button>
+  </div>
+
+  <!-- ===== DASHBOARD ===== -->
+  <div id="dashboard">
+
+    <div class="student-bar">
+      <div class="name" id="studentName"></div>
+      <div class="meta" id="studentInfo"></div>
+    </div>
+
+    <!-- Camera -->
+    <label>Live Photo</label>
+    <div class="cam-box">
+      <video id="video" autoplay muted playsinline></video>
+      <div class="cam-overlay" id="camOverlay">
+        <div class="big-icon">📷</div>
+        <div id="camOverlayMsg">Starting camera…</div>
+      </div>
+    </div>
+
+    <!-- Status pills -->
+    <div class="status-row">
+      <span class="pill pill-info" id="camPill">⏳ Camera loading</span>
+      <span class="pill pill-info" id="gpsPill">⏳ Getting GPS</span>
+    </div>
+
+    <button class="btn btn-secondary" onclick="restartCamera()">🔄 Restart Camera</button>
+
+    <hr class="divider">
+
+    <label for="remark">Remark (optional)</label>
+    <textarea id="remark" rows="2" placeholder="Reason / note…"></textarea>
+
+    <button class="btn btn-primary" id="attendanceBtn" onclick="submitAttendance()">
+      ✅ Mark Attendance
+    </button>
+
+  </div>
+</div>
+
+<!-- Toast -->
+<div id="toast"></div>
+
+<script>
+// ==============================================
+//  IMPORTANT: paste your deployed Apps Script URL below
+// ==============================================
+var SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxEQ6urwp15hR10JWJFsvk6UnEysIoYnomOJF82MnoCItvzmIN0uypVkPyDFSvm3sk/exec";
+
+// ==============================================
+//  STATE
+// ==============================================
+var student     = {};
+var gpsLocation = "GPS Not Available";
+var mediaStream = null;
+var cameraReady = false;
+
+// ==============================================
+//  TOAST
+// ==============================================
+function toast(msg, type, duration) {
+  var el = document.getElementById("toast");
+  el.textContent = msg;
+  el.className   = "show " + (type || "");
+  clearTimeout(el._t);
+  el._t = setTimeout(function() { el.className = ""; }, duration || 3000);
+}
+
+// ==============================================
+//  JSONP CALL TO APPS SCRIPT
+// ==============================================
+function callScript(action, payload) {
+  return new Promise(function(resolve, reject) {
+    var cbName = "__cb_" + Date.now() + "_" + Math.floor(Math.random()*9999);
+    var params = "action=" + encodeURIComponent(action) +
+                 "&data="  + encodeURIComponent(JSON.stringify(payload)) +
+                 "&callback=" + cbName;
+    var s = document.createElement("script");
+    s.src = SCRIPT_URL + "?" + params;
+    window[cbName] = function(result) {
+      delete window[cbName];
+      if (s.parentNode) document.body.removeChild(s);
+      resolve(result);
+    };
+    s.onerror = function() {
+      delete window[cbName];
+      if (s.parentNode) document.body.removeChild(s);
+      reject(new Error("Network error. Check your Apps Script URL."));
+    };
+    document.body.appendChild(s);
+  });
+}
+
+// ==============================================
+//  LOGIN
+// ==============================================
+function login() {
+  var rollNo   = document.getElementById("rollNo").value.trim();
+  var password = document.getElementById("password").value.trim();
+  if (!rollNo || !password) { toast("Enter Roll Number and Password", "error"); return; }
+  if (SCRIPT_URL === "PASTE_YOUR_APPS_SCRIPT_URL_HERE") {
+    toast("Please paste your Apps Script URL in attendance.html first!", "error", 5000);
+    return;
+  }
+
+  var btn = document.querySelector("#loginDiv .btn");
+  btn.disabled  = true;
+  btn.textContent = "Logging in…";
+
+  callScript("login", { rollNo: rollNo, password: password })
+    .then(function(res) {
+      btn.disabled  = false;
+      btn.textContent = "Login";
+      if (res.success) {
+        student = { rollNo: rollNo, password: password,
+                    name: res.name, course: res.course, semester: res.semester };
+        document.getElementById("loginDiv").style.display   = "none";
+        document.getElementById("dashboard").style.display  = "block";
+        document.getElementById("studentName").textContent  = res.name;
+        document.getElementById("studentInfo").textContent  = res.course + "  •  Semester " + res.semester;
+        startCamera();
+        getGPS();
+      } else {
+        toast(res.message, "error");
+      }
+    })
+    .catch(function(err) {
+      btn.disabled  = false;
+      btn.textContent = "Login";
+      toast(err.message, "error", 5000);
+    });
+}
+
+// ==============================================
+//  CAMERA  (no restrictions on GitHub Pages)
+// ==============================================
+function startCamera() {
+  var video   = document.getElementById("video");
+  var overlay = document.getElementById("camOverlay");
+  var msg     = document.getElementById("camOverlayMsg");
+  var pill    = document.getElementById("camPill");
+
+  cameraReady = false;
+  overlay.classList.remove("hidden");
+  msg.textContent = "Starting camera…";
+  pill.className  = "pill pill-info";
+  pill.textContent = "⏳ Camera loading";
+
+  if (mediaStream) {
+    mediaStream.getTracks().forEach(function(t) { t.stop(); });
+    mediaStream     = null;
+    video.srcObject = null;
+  }
+
+  // Try constraints from best to simplest
+  var attempts = [
+    { video: { facingMode: "user", width: { ideal: 1280 }, height: { ideal: 720 } } },
+    { video: { facingMode: "user" } },
+    { video: true }
+  ];
+
+  function tryNext(i) {
+    if (i >= attempts.length) {
+      msg.textContent = "Camera blocked. Click the camera icon in the address bar and allow access, then tap Restart.";
+      pill.className  = "pill pill-err";
+      pill.textContent = "❌ Camera blocked";
+      return;
+    }
+    navigator.mediaDevices.getUserMedia(attempts[i])
+      .then(function(stream) {
+        mediaStream     = stream;
+        video.srcObject = stream;
+        video.onloadedmetadata = function() {
+          video.play().then(function() {
+            cameraReady     = true;
+            overlay.classList.add("hidden");
+            pill.className  = "pill pill-ok";
+            pill.textContent = "✅ Camera ready";
+          }).catch(function() { tryNext(i + 1); });
+        };
+      })
+      .catch(function() { tryNext(i + 1); });
+  }
+
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    msg.textContent = "Camera API not available. Make sure you are on HTTPS.";
+    pill.className  = "pill pill-err";
+    pill.textContent = "❌ No camera API";
+    return;
+  }
+
+  tryNext(0);
+}
+
+function restartCamera() { startCamera(); }
+
+// ==============================================
+//  GPS
+// ==============================================
+function getGPS() {
+  var pill = document.getElementById("gpsPill");
+  if (!navigator.geolocation) {
+    gpsLocation = "Geolocation not supported";
+    pill.className  = "pill pill-warn";
+    pill.textContent = "⚠️ GPS unsupported";
+    return;
+  }
+  navigator.geolocation.getCurrentPosition(
+    function(pos) {
+      gpsLocation = pos.coords.latitude + "," + pos.coords.longitude;
+      pill.className  = "pill pill-ok";
+      pill.textContent = "📍 " + gpsLocation;
+    },
+    function() {
+      gpsLocation = "GPS Permission Denied";
+      pill.className  = "pill pill-warn";
+      pill.textContent = "⚠️ GPS denied";
+    },
+    { timeout: 10000, maximumAge: 60000 }
+  );
+}
+
+// ==============================================
+//  CAPTURE PHOTO from video
+// ==============================================
+function capturePhoto() {
+  var video = document.getElementById("video");
+  if (!cameraReady || video.readyState < 2) {
+    toast("Camera not ready. Wait a moment and try again.", "error");
+    return null;
+  }
+  var w = video.videoWidth  || 640;
+  var h = video.videoHeight || 480;
+  var canvas = document.createElement("canvas");
+  canvas.width  = w;
+  canvas.height = h;
+  var ctx = canvas.getContext("2d");
+  // Undo CSS mirror for the saved image
+  ctx.translate(w, 0);
+  ctx.scale(-1, 1);
+  ctx.drawImage(video, 0, 0, w, h);
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  return canvas.toDataURL("image/jpeg", 0.82);
+}
+
+// ==============================================
+//  SUBMIT ATTENDANCE
+// ==============================================
+function submitAttendance() {
+  var photo = capturePhoto();
+  if (!photo) return;
+
+  var btn = document.getElementById("attendanceBtn");
+  btn.disabled  = true;
+  btn.textContent = "⏳ Submitting…";
+
+  var payload = {
+    rollNo  : student.rollNo,
+    password: student.password,
+    name    : student.name,
+    course  : student.course,
+    semester: student.semester,
+    photo   : photo,
+    gps     : gpsLocation,
+    remark  : document.getElementById("remark").value
+  };
+
+  callScript("markAttendance", payload)
+    .then(function(res) {
+      btn.disabled  = false;
+      btn.textContent = "✅ Mark Attendance";
+      toast(res.message, res.success ? "success" : "error", 4000);
+      if (res.success) { setTimeout(function() { location.reload(); }, 2000); }
+    })
+    .catch(function(err) {
+      btn.disabled  = false;
+      btn.textContent = "✅ Mark Attendance";
+      toast(err.message, "error", 5000);
+    });
+}
+
+// Allow Enter key on password field
+document.getElementById("password").addEventListener("keydown", function(e) {
+  if (e.key === "Enter") login();
+});
+</script>
+
+</body>
+</html>
